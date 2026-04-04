@@ -488,6 +488,13 @@
             box-shadow: 0 4px 16px rgba(215, 163, 95, 0.36), 0 1px 4px rgba(0,0,0,0.14);
         }
 
+        .btn--copied {
+            background: var(--tl-t) !important;
+            border-color: var(--tl-b) !important;
+            color: var(--tl) !important;
+            transform: scale(0.97);
+        }
+
         /* ── Modern theme toggle button ─────────────
            A compact icon-only pill button that
            shows sun in dark mode, moon in light mode.
@@ -5497,23 +5504,46 @@
         /* Copy BibTeX */
         function copyBib() {
             const bibEl = document.getElementById("bib-text");
-            const bibText = bibEl ? bibEl.textContent : "";
-            if (!navigator.clipboard || !navigator.clipboard.writeText)
-                return;
-            navigator.clipboard.writeText(bibText).then(() => {
+            const bibText = bibEl ? bibEl.textContent.trim() : "";
+
+            function onCopied() {
                 ["bib-btn", "bib-btn2"].forEach((id) => {
                     const b = document.getElementById(id);
                     if (!b) return;
-                    const o = b.textContent;
+                    b.dataset.original = b.dataset.original || b.textContent.trim();
                     b.textContent = "Copied ✓";
-                    setTimeout(() => {
-                        b.textContent = o;
-                    }, 2200);
+                    b.style.setProperty("--btn-feedback", "1");
+                    b.classList.add("btn--copied");
+                    clearTimeout(b._bibTimer);
+                    b._bibTimer = setTimeout(() => {
+                        b.textContent = b.dataset.original;
+                        b.classList.remove("btn--copied");
+                    }, 2400);
                 });
                 const status = document.getElementById("live-status");
-                if (status)
-                    status.textContent = "BibTeX copied to clipboard";
-            });
+                if (status) status.textContent = "BibTeX copied to clipboard";
+            }
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(bibText).then(onCopied).catch(() => {
+                    fallbackCopy(bibText);
+                    onCopied();
+                });
+            } else {
+                fallbackCopy(bibText);
+                onCopied();
+            }
+        }
+
+        function fallbackCopy(text) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.cssText = "position:fixed;top:-9999px;left:-9999px;opacity:0";
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            try { document.execCommand("copy"); } catch (e) { /* silent */ }
+            document.body.removeChild(ta);
         }
     </script>
     <div id="live-status" class="sr-only" aria-live="polite"></div>
